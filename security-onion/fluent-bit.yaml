@@ -1,0 +1,26 @@
+service:
+  flush: 1
+  log_level: info
+  storage.path: /var/lib/fluent-bit/buffer
+
+pipeline:
+  inputs:
+    - name: tail
+      path: /var/log/traefik/access.log
+      tag: traefik.access
+      db: /var/lib/fluent-bit/positions.db
+      db.sync: normal
+      read_from_head: false
+      refresh_interval: 5
+      storage.type: filesystem
+
+  outputs:
+    - name: syslog
+      match: traefik.access
+      host: ${SECURITY_ONION_HOST}
+      port: ${SECURITY_ONION_PORT}
+      mode: tcp
+      syslog_format: rfc5424
+      syslog_hostname_preset: meshcentral-traefik
+      syslog_appname_preset: traefik
+      syslog_message_key: log
