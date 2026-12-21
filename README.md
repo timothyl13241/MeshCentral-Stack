@@ -9,6 +9,7 @@ A secure, production-ready Docker Compose stack for [MeshCentral](https://meshce
 - **Traefik**: Reverse proxy with Docker label-based routing and CrowdSec bouncer plugin (`cloudflared → traefik → meshcentral`, profile: `traefik`)
 - **CrowdSec**: Optional automated intrusion prevention system with community-driven threat intelligence and AppSec WAF inspection (profile: `crowdsec`)
 - **ModSecurity**: Optional OWASP Core Rule Set (CRS) Web Application Firewall; inspects request content for SQLi, XSS, and other attack patterns as a Traefik middleware (profile: `modsecurity`)
+- **Security Onion Forwarder**: Optional Fluent Bit service that sends Traefik JSON access logs to a TCP syslog listener (profile: `security-onion`)
 - **Prometheus**: Optional metrics collection — scrapes Traefik and CrowdSec endpoints (profile: `monitoring`)
 - **Grafana**: Optional dashboard — pre-provisioned with a "MeshCentral — Traffic & Security" dashboard (profile: `monitoring`)
 - **Cloudflared**: Optional Cloudflare Tunnel integration for enhanced security and zero-trust access (profile: `cloudflare`)
@@ -955,6 +956,30 @@ docker compose exec grafana wget --no-verbose --tries=1 --spider http://localhos
 # View Grafana logs
 docker compose logs grafana
 ```
+
+## 🔐 Security Onion Log Forwarding
+
+The optional `security-onion` profile forwards Traefik JSON access logs to a Security Onion syslog listener using RFC 5424 over TCP. It does not forward Traefik runtime logs. CrowdSec and Promtail continue to read the same access log independently. Access logs can include client IP addresses, request paths, and user-agent strings; syslog TCP is unencrypted, so use a trusted network or protect the connection with a secure tunnel.
+
+### Configure and Start
+
+1. Configure a TCP syslog input/listener in Security Onion and allow connections from the Docker host. The listener must accept RFC 5424 messages.
+2. Set `SECURITY_ONION_HOST` and `SECURITY_ONION_PORT` in `.env` to the listener hostname or IP and port. The port defaults to `514`; the host is required when this profile is enabled.
+3. Start the forwarder alongside the stack:
+
+```bash
+docker compose --profile traefik --profile security-onion up -d
+```
+
+The forwarder reads only new log entries after its first start. Its position and delivery buffers persist in the `security-onion-state` volume so it can resume after a restart. No inbound ports are opened by this integration.
+
+### Verify Forwarding
+
+```bash
+docker compose logs security-onion-forwarder
+```
+
+Check Security Onion for events with the `traefik` application name. If events are not arriving, verify the configured listener address, port, and network/firewall path from the Docker host.
 
 ## 🔍 Troubleshooting
 

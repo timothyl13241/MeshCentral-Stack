@@ -187,6 +187,25 @@ services:
       retries: 3
       start_period: 15s
 
+  # Optional Fluent Bit forwarder for Traefik access logs.
+  # Enable with: docker compose --profile security-onion up -d
+  security-onion-forwarder:
+    image: fluent/fluent-bit:3.2
+    container_name: meshcentral-security-onion-forwarder
+    restart: unless-stopped
+    command: ["-c", "/fluent-bit/etc/fluent-bit.yaml"]
+    environment:
+      SECURITY_ONION_HOST: ${SECURITY_ONION_HOST:-}
+      SECURITY_ONION_PORT: ${SECURITY_ONION_PORT:-514}
+    volumes:
+      - ./security-onion/fluent-bit.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
+      - traefik-logs:/var/log/traefik:ro
+      - security-onion-state:/var/lib/fluent-bit
+    networks:
+      - meshcentral-frontend
+    profiles:
+      - security-onion
+
   # OWASP ModSecurity WAF (Optional - profile: modsecurity)
   # Provides deep HTTP request inspection using the OWASP Core Rule Set (CRS).
   # Works as a Traefik plugin middleware: Traefik forwards each request to this
@@ -431,4 +450,6 @@ volumes:
   grafana-data:
     driver: local
   modsec-logs:
+    driver: local
+  security-onion-state:
     driver: local
